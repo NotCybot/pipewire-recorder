@@ -1944,7 +1944,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_player_ads() {
+    fn rejects_ads() {
         let cfg = Config::default();
         let mut ad = test_meta(30_000);
         ad.track_id = "/org/mpris/MediaPlayer2/ad/12345".to_string();

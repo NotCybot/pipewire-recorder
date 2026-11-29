@@ -16,13 +16,15 @@ index_path: "~/.local/share/pipewire-recorder/recorded_index.json"
 
 # Target media player & PipeWire output stream
 stream:
-  # MPRIS2 player name on the session D-Bus (e.g. "player", "firefox", "vlc", "amberol", "mpd")
+  # REQUIRED: MPRIS2 player name on the session D-Bus (e.g. "firefox", "vlc", "amberol", "mpd")
   # Also matches instance suffixes such as org.mpris.MediaPlayer2.firefox.instance_1_23
-  mpris_player: "player"
+  # Run `pipewire-recorder list-streams` to see the players and streams currently available.
+  mpris_player: ""
 
   # PipeWire stream matcher checked against application.name, application.process.binary,
   # node.name, media.name, or numeric object.serial / node.id (see `pipewire-recorder list-streams`)
-  pipewire_target: "player"
+  # REQUIRED, usually the same name as mpris_player
+  pipewire_target: ""
 
   # Capture PCM format (1:1 PipeWire PCM without resampling effects)
   sample_rate: 44100
@@ -31,15 +33,15 @@ stream:
   # IMPORTANT (1:1 signal / volume behavior & EasyEffects):
   # - System/master sink volume and EasyEffects act downstream of the app stream and do NOT
   #   affect the recording.
-  # - Per-app stream volume (`channelVolumes` / Player volume slider / MPRIS Volume) scales
+  # - Per-app stream volume (`channelVolumes` / in-app volume slider / MPRIS Volume) scales
   #   samples directly on the stream. With `enforce_unity_volume: true`, the daemon resets
   #   volume to 1.0 (100%) on track start and discards takes if attenuated or muted mid-track.
-  # - In Player itself, disable "Settings -> Audio Quality -> Normalize volume" so Player
-  #   does not apply internal ReplayGain scaling before PipeWire receives the audio.
+  # - Disable any volume normalization / loudness setting inside the player, so it does not
+  #   scale the audio before PipeWire receives it.
   enforce_unity_volume: true
 
   # Optional: Virtual capture sink + independently controllable playback loopback
-  # Set `enabled: true` to lower or mute Player (or the target player) in your desktop mixer
+  # Set `enabled: true` to lower or mute the target player in your desktop mixer
   # independently of other apps while still recording bit-exact audio at 100%.
   # Keep the player itself at 100% and control listening volume via `playback_name`
   # (e.g. "PipeWire Recorder Playback").
@@ -268,8 +270,8 @@ impl Default for Config {
 impl Default for StreamConfig {
     fn default() -> Self {
         Self {
-            mpris_player: "player".to_string(),
-            pipewire_target: "player".to_string(),
+            mpris_player: String::new(),
+            pipewire_target: String::new(),
             sample_rate: 44100,
             channels: 2,
             enforce_unity_volume: true,
@@ -540,8 +542,8 @@ mod tests {
             cfg.stream.virtual_sink.playback_node_name(),
             "pipewire_recorder_capture.playback"
         );
-        assert_eq!(cfg.stream.mpris_player, "player");
-        assert_eq!(cfg.stream.pipewire_target, "player");
+        assert!(cfg.stream.mpris_player.is_empty());
+        assert!(cfg.stream.pipewire_target.is_empty());
         assert_eq!(cfg.output_dir, "~/Music/Recordings");
     }
 
@@ -580,7 +582,7 @@ mod tests {
         assert_eq!(loaded_path, path);
         assert_eq!(cfg.output_dir, "/tmp/recordings");
         assert_eq!(cfg.stream.mpris_player, "firefox");
-        assert_eq!(cfg.stream.pipewire_target, "player");
+        assert!(cfg.stream.pipewire_target.is_empty());
         assert!(!cfg.audio.trim_silence);
         assert!(cfg.stream.enforce_unity_volume);
         assert!(!cfg.enrichment.enabled);
@@ -603,7 +605,7 @@ mod tests {
         assert_eq!(loaded_path, path);
         assert_eq!(cfg.output_dir, "/data/flac");
         assert_eq!(cfg.stream.pipewire_target, "vlc");
-        assert_eq!(cfg.stream.mpris_player, "player");
+        assert!(cfg.stream.mpris_player.is_empty());
         assert!(cfg.audio.trim_silence);
     }
 
@@ -624,7 +626,7 @@ mod tests {
         let home = Path::new("/home/tester");
         assert_eq!(
             expand_path_with_home("~/Music/Recordings", Some(home)),
-            PathBuf::from("/home/tester/Music/Player")
+            PathBuf::from("/home/tester/Music/Recordings")
         );
         assert_eq!(
             expand_path_with_home("~", Some(home)),

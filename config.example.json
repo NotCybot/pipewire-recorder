@@ -3,8 +3,8 @@
   "path_template": "{artist}/{album}/{track_number} - {title}.flac",
   "index_path": "~/.local/share/pipewire-recorder/recorded_index.json",
   "stream": {
-    "mpris_player": "player",
-    "pipewire_target": "player",
+    "mpris_player": "",
+    "pipewire_target": "",
     "sample_rate": 44100,
     "channels": 2,
     "enforce_unity_volume": true,

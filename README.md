@@ -1,18 +1,18 @@
 # `pipewire-recorder`
 
-Automatic background daemon for Linux / PipeWire that captures isolated audio streams from Player (or any other MPRIS2-compatible media player), encodes complete tracks losslessly to **FLAC**, and embeds full Vorbis metadata tags and cover art.
+Automatic background daemon for Linux / PipeWire that captures isolated audio streams from any MPRIS2-compatible media player, encodes complete tracks losslessly to **FLAC**, and embeds full Vorbis metadata tags and cover art.
 
 ## Features
 
 - **Isolated PipeWire capture**: Captures only the targeted application's `Stream/Output/Audio` node — no desktop notifications, voice chat, or browser audio mixed in.
-- **Optional virtual capture sink + playback loopback**: Lets you lower or mute the listening volume of Player (or your target player) independently in your desktop mixer while recording remains bit-exact at 100%.
+- **Optional virtual capture sink + playback loopback**: Lets you lower or mute the listening volume of your target player independently in your desktop mixer while recording remains bit-exact at 100%.
 - **Gapless track transitions**: Keeps `pw-record` running across track boundaries and swaps the in-memory PCM buffer on the exact track change so song intros are never clipped.
 - **Strict completeness validation**: Saves only tracks that started near `0:00`, played through to full length without seeking/scrubbing, playback speed changes (`Rate != 1.0`), or mid-track pauses (`allow_pause: false`), and stayed at unity volume. Advertisements are discarded automatically.
 - **Two-stage deduplication**: Checks both a persistent JSON index (`~/.local/share/pipewire-recorder/recorded_index.json`) and whether the target file still exists on disk. If you manually delete a file, playing the track again will re-record it.
-- **Configurable output formats + tags + cover art + ReplayGain**: Defaults to lossless **FLAC**, with CLI-switchable & config-persisted support for `flac`, `mp3`, `opus`, `ogg`, `m4a`, and `wav` — embedding metadata tags (`TITLE`, `ARTIST`, `ALBUM`, `ALBUMARTIST` with artist fallback, `TRACKNUMBER`, `DISCNUMBER`, `DATE`, `GENRE`, `COMPOSER`, `LYRICIST`, `LYRICS`, `BPM`, `COMMENT`, `SOURCE_URL`, `TRACK_ID`, `PLAYER_TRACK_ID`), cover art (JPEG/PNG, WebP conversion via `ffmpeg`, and `data:` URIs), and optional bit-exact FLAC ReplayGain tags (`audio.add_replay_gain: true`).
+- **Configurable output formats + tags + cover art + ReplayGain**: Defaults to lossless **FLAC**, with CLI-switchable & config-persisted support for `flac`, `mp3`, `opus`, `ogg`, `m4a`, and `wav` — embedding metadata tags (`TITLE`, `ARTIST`, `ALBUM`, `ALBUMARTIST` with artist fallback, `TRACKNUMBER`, `DISCNUMBER`, `DATE`, `GENRE`, `COMPOSER`, `LYRICIST`, `LYRICS`, `BPM`, `COMMENT`, `SOURCE_URL`, `TRACK_ID`), cover art (JPEG/PNG, WebP conversion via `ffmpeg`, and `data:` URIs), and optional bit-exact FLAC ReplayGain tags (`audio.add_replay_gain: true`).
 - **Optional external metadata enrichment (disabled by default)**: Toggleable via CLI (`pipewire-recorder enrichment on|off|toggle`) and persisted in `config.yaml`/`config.json`. Fetches missing release dates, genres, track/disc totals, ISRCs, labels, MusicBrainz IDs, synced/plain lyrics (`.lrc` sidecar optional), and high-resolution cover art asynchronously via MusicBrainz + Cover Art Archive, LRCLIB, and optional public Deezer/iTunes search APIs.
 - **YAML or JSON configuration**: Auto-generates defaults at `~/.config/pipewire-recorder/config.yaml` (also supports `config.json`).
-- **Multi-player support**: Preconfigured for Player, but configurable for any MPRIS2 player (Firefox, Chromium, VLC, Amberol, MPD, etc.).
+- **Multi-player support**: Works with any MPRIS2 player (Firefox, Chromium, VLC, Amberol, MPD, etc.); set the target via config, CLI or IPC.
 - **NDJSON IPC mode (`run --ipc`)**: Structured JSON event stream on `stdout` and live command input on `stdin` for desktop shell integrations (such as the Corona Shell plugin).
 
 ---
@@ -65,8 +65,8 @@ services.pipewire-recorder = {
   settings = {
     output_dir = "~/Music/Recordings";
     stream = {
-      mpris_player = "player";
-      pipewire_target = "player";
+      mpris_player = "vlc"; # required, see `pipewire-recorder list-streams`
+      pipewire_target = "vlc"; # required
       enforce_unity_volume = true;
       virtual_sink = {
         enabled = true;
@@ -107,27 +107,27 @@ services.pipewire-recorder.enable = true;
 2. **EasyEffects / PipeWire filter sinks**  
    → **No effect on recording.** `pw-record --target <node-serial>` taps the application's `Stream/Output/Audio` node directly at the source — **before** audio enters `easyeffects_sink` or other virtual filters. You can keep using EQs and effects while listening without affecting recorded files.
 
-3. **Application stream volume & Player internal normalization (important!)**
-   - **Per-app mixer (`channelVolumes` on the PipeWire node) & Player's in-app volume slider (MPRIS `Volume`)**:  
+3. **Application stream volume & player-internal normalization (important!)**
+   - **Per-app mixer (`channelVolumes` on the PipeWire node) & the player's in-app volume slider (MPRIS `Volume`)**:  
      These scale the PCM samples *before* they leave the application's output ports.  
      With `stream.enforce_unity_volume: true` (the default), the daemon resets both the PipeWire node volume (`wpctl set-volume <id> 1.0`) and MPRIS `Volume` to `1.0` (100%) at track start and immediately discards the take (`VolumeAttenuated`) if the app stream is attenuated or muted mid-track.
    - **Independent listening volume (`stream.virtual_sink.enabled: true`)**:  
-     If you want to turn Player down or mute it independently of other apps (e.g. chat, browser) while still recording 1:1 at 100%, enable the built-in **virtual capture sink + playback loopback** described below.
-   - **Player's "Normalize volume" setting**:  
-     Disable **Settings → Audio Quality → Normalize volume** inside Player. When enabled, Player applies internal ReplayGain scaling to its PCM output before PipeWire ever receives the audio.
+     If you want to turn the player down or mute it independently of other apps (e.g. chat, browser) while still recording 1:1 at 100%, enable the built-in **virtual capture sink + playback loopback** described below.
+   - **Player-internal normalization**:  
+     Disable any volume normalization / loudness setting inside the player. When enabled, the player scales its PCM output before PipeWire ever receives the audio.
 
 ---
 
 ## Independent Listening Volume (Virtual Capture Sink + Loopback)
 
-Because PipeWire applies `channelVolumes` directly inside an application's `Stream/Output/Audio` node, turning down Player in your desktop mixer would normally attenuate (or invalidate) the recording.
+Because PipeWire applies `channelVolumes` directly inside an application's `Stream/Output/Audio` node, turning down the player in your desktop mixer would normally attenuate (or invalidate) the recording.
 
 With **`stream.virtual_sink.enabled: true`**, `pipewire-recorder` decouples capture from listening volume automatically via `pw-loopback` + `pw-metadata`:
 
 ```text
 [Player: Stream/Output/Audio (stays at 100%)]
    │
-   ├──▶ pw-record --target <player-serial>           (1:1 bit-exact capture at 100%)
+   ├──▶ pw-record --target <player-serial>            (1:1 bit-exact capture at 100%)
    │
    └──▶ [pipewire_recorder_capture (virtual sink)]
            │
@@ -142,8 +142,8 @@ With **`stream.virtual_sink.enabled: true`**, `pipewire-recorder` decouples capt
 
 ```yaml
 stream:
-  mpris_player: "player"
-  pipewire_target: "player"
+  mpris_player: "vlc"
+  pipewire_target: "vlc"
   enforce_unity_volume: true
   virtual_sink:
     enabled: true
@@ -151,7 +151,7 @@ stream:
     sink_description: "PipeWire Recorder Capture (100%)"
     playback_name: "PipeWire Recorder Playback"
     playback_target: null   # null = system default (follows EasyEffects / Bluetooth switches)
-    auto_route: true        # automatically routes Player to the virtual sink via pw-metadata
+    auto_route: true        # automatically routes the player to the virtual sink via pw-metadata
 ```
 
 Or via CLI flag:
@@ -163,12 +163,12 @@ pipewire-recorder --virtual-sink run
 ### Usage & Notes
 
 - **Control listening volume / mute**: Adjust **`PipeWire Recorder Playback`** in your desktop audio mixer (`pavucontrol`, Corona, Waybar, GNOME/KDE mixer, hardware mixer like `deej`). Other apps, EasyEffects, and the 100% recording remain unaffected.
-- **Keep Player itself at 100%**: Leave Player's internal volume slider at 100% and disable "Normalize volume" in Player settings.
+- **Keep the player itself at 100%**: Leave the player's internal volume slider at 100% and disable any normalization setting in the player.
 - **Never hijacks default sink**: The virtual sink is created with `priority.session = 0` and `priority.driver = 0` so WirePlumber will never promote it to the system default output device.
-- **Clean teardown on exit**: Stopping the daemon (`Ctrl+C`, `SIGTERM`, or IPC `shutdown`) clears the `target.object` metadata override and stops `pw-loopback`, returning Player seamlessly to your default audio output.
+- **Clean teardown on exit**: Stopping the daemon (`Ctrl+C`, `SIGTERM`, or IPC `shutdown`) clears the `target.object` metadata override and stops `pw-loopback`, returning the player seamlessly to your default audio output.
 - **EasyEffects compatibility (important when `virtual_sink` is enabled)**:  
-  If **EasyEffects** has *"Process All Outputs"* enabled, it automatically pulls every app stream — including Player — straight back onto `easyeffects_sink`, bypassing `PipeWire Recorder Playback`.  
-  **Fix:** Add `player` to the **EasyEffects blocklist** (*Output → Blocklist*, or in `~/.config/easyeffects/db/easyeffectsrc` under `[StreamOutputs]` set `blocklist=player,Player` and restart EasyEffects). EasyEffects will still process **`PipeWire Recorder Playback`**, so you keep all EQs/effects while listening while capture stays bit-exact.
+  If **EasyEffects** has *"Process All Outputs"* enabled, it automatically pulls every app stream — including the target player — straight back onto `easyeffects_sink`, bypassing `PipeWire Recorder Playback`.  
+  **Fix:** Add the player's application name to the **EasyEffects blocklist** (*Output → Blocklist*, or in `~/.config/easyeffects/db/easyeffectsrc` under `[StreamOutputs]` set `blocklist=<app>,<App>` and restart EasyEffects). EasyEffects will still process **`PipeWire Recorder Playback`**, so you keep all EQs/effects while listening while capture stays bit-exact.
 - **Check status**: Run `pipewire-recorder status` or `pipewire-recorder list-streams` to inspect the active virtual sink and loopback playback node.
 
 ---
@@ -179,7 +179,9 @@ On first run, `pipewire-recorder` automatically creates `~/.config/pipewire-reco
 
 See [config.example.yaml](./config.example.yaml) and [config.example.json](./config.example.json).
 
-### Selecting a Different Player / Stream
+### Selecting the Player / Stream (required)
+
+There is no default player: `run` refuses to start until `stream.mpris_player` and `stream.pipewire_target` are set (or passed via `--player` / `--pipewire-target`). `run --ipc` may start without a target and receive one via `set_target`.
 
 1. Start your player and begin playback.
 2. List all detected MPRIS players and PipeWire audio streams:
@@ -267,7 +269,7 @@ When started with `pipewire-recorder run --ipc`, diagnostic logs are directed to
 - `{"cmd":"set_output_format","format":"opus","bitrate_kbps":192}` — Switch and persist audio output format (`flac`, `mp3`, `opus`, `ogg`, `m4a`, `wav`) and optional bitrate.
 - `{"cmd":"set_enrichment","enabled":true|false}` — Toggle and persist external metadata enrichment (`enrichment.enabled`).
 - `{"cmd":"set_enrichment_providers","musicbrainz":true,"lrclib":true,"deezer_itunes":false}` — Toggle and persist individual enrichment providers; left-out fields stay unchanged.
-- `{"cmd":"set_target","mpris_player":"player","pipewire_target":"player"}` — Switch target player and PipeWire stream live.
+- `{"cmd":"set_target","mpris_player":"vlc","pipewire_target":"vlc"}` — Switch target player and PipeWire stream live.
 - `{"cmd":"get_recent","limit":20}` — Request recent recorded entries from the index.
 - `{"cmd":"list_streams"}` — Request active MPRIS players and PipeWire output streams.
 - `{"cmd":"verify_index"}` — Prune missing files from `recorded_index.json`.

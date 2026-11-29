@@ -752,10 +752,10 @@ mod tests {
           "props": {
             "media.class": "Stream/Output/Audio",
             "object.serial": 188,
-            "application.name": "Player",
-            "application.process.binary": "player",
-            "node.name": "player",
-            "media.name": "Player"
+            "application.name": "Amberol",
+            "application.process.binary": "amberol",
+            "node.name": "Amberol",
+            "media.name": "Amberol"
           },
           "params": {
             "Props": [
@@ -817,10 +817,10 @@ mod tests {
           "props": {
             "media.class": "Stream/Output/Audio",
             "object.serial": 301,
-            "application.name": "Player Listening Volume",
+            "application.name": "PipeWire Recorder Playback",
             "application.process.binary": "pw-loopback",
             "node.name": "pipewire_recorder_capture.playback",
-            "media.name": "Player Listening Volume",
+            "media.name": "PipeWire Recorder Playback",
             "pipewire_recorder.role": "loopback-playback"
           },
           "params": {
@@ -849,7 +849,7 @@ mod tests {
     #[test]
     fn matches_by_name_binary_or_serial() {
         let nodes = parse_pw_dump_output(SAMPLE_PW_DUMP).unwrap();
-        assert_eq!(find_matching_node(&nodes, "player").unwrap().serial, 188);
+        assert_eq!(find_matching_node(&nodes, "amberol").unwrap().serial, 188);
         assert_eq!(find_matching_node(&nodes, "FIREFOX").unwrap().serial, 205);
         assert_eq!(find_matching_node(&nodes, "205").unwrap().id, 99);
         assert!(find_matching_node(&nodes, "vlc").is_none());

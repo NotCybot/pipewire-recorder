@@ -60,13 +60,13 @@ in
           stream = {
             mpris_player = lib.mkOption {
               type = lib.types.str;
-              default = "player";
-              description = "Target MPRIS2 player name or bus name prefix (e.g. player, firefox, vlc).";
+              example = "vlc";
+              description = "Target MPRIS2 player name or bus name prefix (e.g. firefox, vlc, amberol). Required.";
             };
             pipewire_target = lib.mkOption {
               type = lib.types.str;
-              default = "player";
-              description = "PipeWire Stream/Output/Audio matcher (application.name, binary, node.name, media.name, or serial/id).";
+              example = "vlc";
+              description = "Required. PipeWire Stream/Output/Audio matcher (application.name, binary, node.name, media.name, or serial/id).";
             };
             sample_rate = lib.mkOption {
               type = lib.types.ints.positive;

@@ -39,7 +39,7 @@ struct Cli {
     #[arg(long, global = true)]
     output_dir: Option<String>,
 
-    /// Override target MPRIS player name (e.g. player, firefox, vlc)
+    /// Override target MPRIS player name (e.g. firefox, vlc, amberol)
     #[arg(long, global = true)]
     player: Option<String>,
 
@@ -313,6 +313,15 @@ async fn main() -> Result<()> {
         }
         Commands::Run { ipc: false, .. } => {
             check_format_requirements(cfg.audio.format)?;
+            // IPC mode may start without a target and receive one via `set_target`.
+            if cfg.stream.mpris_player.trim().is_empty()
+                || cfg.stream.pipewire_target.trim().is_empty()
+            {
+                anyhow::bail!(
+                    "no target player configured: set stream.mpris_player and stream.pipewire_target in {} (or pass --player / --pipewire-target); run `pipewire-recorder list-streams` to see available players",
+                    cfg_path.display()
+                );
+            }
             recorder::run_daemon(cfg, cfg_path).await
         }
         Commands::Enrichment { action } => cmd_enrichment(&cfg, &cfg_path, action),

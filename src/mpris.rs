@@ -472,8 +472,8 @@ mod tests {
     #[test]
     fn matches_exact_and_instance_mpris_bus_names() {
         assert!(matches_mpris_bus_name(
-            "org.mpris.MediaPlayer2.player",
-            "player"
+            "org.mpris.MediaPlayer2.amberol",
+            "amberol"
         ));
         assert!(matches_mpris_bus_name(
             "org.mpris.MediaPlayer2.firefox.instance_1_99",
@@ -487,7 +487,7 @@ mod tests {
             "org.mpris.MediaPlayer2.chromium",
             "firefox"
         ));
-        assert!(!matches_mpris_bus_name("org.freedesktop.DBus", "player"));
+        assert!(!matches_mpris_bus_name("org.freedesktop.DBus", "amberol"));
     }
 
     #[test]
@@ -530,7 +530,9 @@ mod tests {
 
         map.insert(
             "mpris:trackid".to_string(),
-            Value::from("/org/mpris/MediaPlayer2/ad/999").try_to_owned().unwrap(),
+            Value::from("/org/mpris/MediaPlayer2/ad/999")
+                .try_to_owned()
+                .unwrap(),
         );
         let ad_meta = parse_metadata_map(&map).unwrap();
         assert!(ad_meta.is_advertisement());

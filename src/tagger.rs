@@ -374,7 +374,6 @@ struct ResolvedTags {
     musicbrainz_album_id: Option<String>,
     musicbrainz_artist_id: Option<String>,
     track_id: Option<String>,
-    player_track_id: Option<String>,
 }
 
 impl ResolvedTags {
@@ -424,10 +423,6 @@ impl ResolvedTags {
         };
 
         let track_id = sanitize_opt(Some(&meta.track_id));
-        let player_track_id = track_id
-            .as_ref()
-            .filter(|id| id.contains("player"))
-            .cloned();
 
         Self {
             title: sanitize_opt(Some(&meta.title)),
@@ -470,7 +465,6 @@ impl ResolvedTags {
                 enriched.and_then(|e| e.musicbrainz_artist_id.as_deref()),
             ),
             track_id,
-            player_track_id,
         }
     }
 }
@@ -780,7 +774,6 @@ fn collect_ffmpeg_tags(
     push_opt(&mut tags, "lyrics", t.lyrics);
     push_opt(&mut tags, "UNSYNCEDLYRICS", t.unsynced_lyrics);
     push_opt(&mut tags, "TRACK_ID", t.track_id);
-    push_opt(&mut tags, "PLAYER_TRACK_ID", t.player_track_id);
     tags
 }
 
@@ -1141,7 +1134,6 @@ async fn write_temp_flac_and_tags(
         t.musicbrainz_artist_id,
     );
     push_opt(&mut tag_args, "TRACK_ID", t.track_id);
-    push_opt(&mut tag_args, "PLAYER_TRACK_ID", t.player_track_id);
 
     let mut cover_tmp_path: Option<PathBuf> = None;
     if let Some(bytes) = cover_bytes
@@ -1660,7 +1652,7 @@ mod tests {
         assert!(list_text.contains("ISRC=USRC17607839"));
         assert!(list_text.contains("LABEL=Test Label"));
         assert!(list_text.contains("MUSICBRAINZ_TRACKID=mb-track-1"));
-        assert!(list_text.contains("PLAYER_TRACK_ID=/org/mpris/MediaPlayer2/Track/test123"));
+        assert!(list_text.contains("TRACK_ID=/org/mpris/MediaPlayer2/Track/test123"));
         assert!(list_text.contains("REPLAYGAIN_TRACK_GAIN="));
         assert!(list_text.contains("REPLAYGAIN_TRACK_PEAK="));
         assert!(list_text.contains("type: 6 (PICTURE)"));
